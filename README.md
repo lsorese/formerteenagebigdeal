@@ -2,6 +2,16 @@
 
 ## Karaoke mode
 
+**MVP / wireframe:** `/karaoke` (`src/pages/karaoke.astro` + `src/js/karaoke-mvp.js`)
+is a standalone, plain-styled page that does the whole flow: track list, lyrics,
+play/pause/seek, and a karaoke toggle (also the `K` key). Tracks that don't have
+an exported instrumental yet fall back to **live vocal removal**: it cancels the
+centre of the stereo mix (L−R) and keeps the bass below 150 Hz. That's rough, but
+it means every track works today. Exported stems (see below) replace it per
+track. The page shows which source it's using.
+
+**Main site:**
+
 The player has a **KARAOKE** button that swaps a song to its instrumental
 version at the same spot in the song. Click it again to bring the vocals back.
 

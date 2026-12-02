@@ -6,7 +6,8 @@ module.exports = {
   entry: {
     main: './src/js/player.js',
     styles: './src/styles/main.scss',
-    game: './src/game/game.ts'
+    game: './src/game/game.ts',
+    karaoke: './src/js/karaoke-mvp.js'
   },
   output: {
     filename: 'js/[name].bundle.js',

@@ -1,0 +1,208 @@
+---
+import albumDataJson from '../data/albumData.json';
+import { loadAllTracksWithLyrics } from '../utils/lyrics-loader';
+
+const albumData = albumDataJson;
+const tracks = (await loadAllTracksWithLyrics(albumData)).filter((t) => t.enabled !== false);
+const clientData = {
+  tracks: tracks.map(({ id, title, url, duration, instrumental, enabled }) => ({
+    id, title, url, duration, instrumental, enabled,
+  })),
+};
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Karaoke Mode — {albumData.title}</title>
+    <script define:vars={{ clientData }}>
+      window.albumData = clientData;
+    </script>
+    <style is:global>
+      :root {
+        --bg: #f4f4f4;
+        --panel: #ffffff;
+        --ink: #111111;
+        --muted: #777777;
+        --line: #bbbbbb;
+        --accent: #111111;
+        --accent-ink: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161616;
+          --panel: #1f1f1f;
+          --ink: #eeeeee;
+          --muted: #8a8a8a;
+          --line: #444444;
+          --accent: #eeeeee;
+          --accent-ink: #111111;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 15px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      .k {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 320px 1fr;
+        grid-template-areas:
+          "head head"
+          "deck lyrics"
+          "list lyrics";
+        align-items: start;
+      }
+      @media (max-width: 760px) {
+        .k { grid-template-columns: 1fr; grid-template-areas: "head" "deck" "lyrics" "list"; }
+        .k-deck { position: static; }
+      }
+      .box {
+        background: var(--panel);
+        border: 1px dashed var(--line);
+        padding: 16px;
+      }
+      .label {
+        display: block;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+      .k-head { grid-area: head; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+      .k-head h1 { margin: 0; font-size: 20px; }
+      .k-head a { color: var(--muted); }
+      .k-deck { grid-area: deck; display: grid; gap: 14px; position: sticky; top: 16px; }
+      .k-title { font-weight: bold; min-height: 2.9em; }
+      .k-row { display: flex; gap: 8px; }
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: transparent;
+        border: 1px solid var(--ink);
+        padding: 10px 12px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      button:hover { background: var(--bg); }
+      button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+      .k-row button { flex: 1; }
+      .k-toggle {
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: bold;
+        font-size: 17px;
+        padding: 14px;
+        border-width: 2px;
+      }
+      .k-toggle [data-state] {
+        border: 1px solid currentColor;
+        padding: 2px 8px;
+        font-size: 13px;
+      }
+      .is-karaoke .k-toggle { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+      .k-bar {
+        height: 18px;
+        border: 1px solid var(--ink);
+        cursor: pointer;
+        position: relative;
+      }
+      .k-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: repeating-linear-gradient(45deg, var(--ink) 0 2px, transparent 2px 6px); }
+      .k-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; gap: 8px; }
+      .k-source { font-size: 12px; color: var(--muted); }
+      .k-hint { font-size: 12px; color: var(--muted); margin: 0; }
+      .k-list { grid-area: list; padding: 0; }
+      .k-list .label { padding: 16px 16px 0; }
+      .k-list ol { list-style: none; margin: 0; padding: 0; }
+      .k-list li {
+        display: grid;
+        grid-template-columns: 2.2em 1fr auto;
+        gap: 8px;
+        padding: 10px 16px;
+        border-top: 1px dashed var(--line);
+        cursor: pointer;
+      }
+      .k-list li:hover { background: var(--bg); }
+      .k-list li.is-current { font-weight: bold; background: var(--bg); }
+      .k-list li.is-current::before { content: '▶'; position: absolute; margin-left: -12px; font-size: 9px; line-height: 2.2; }
+      .k-list .n, .k-list .d { color: var(--muted); }
+      .k-list .tag { font-size: 10px; border: 1px solid var(--line); padding: 0 4px; margin-left: 6px; color: var(--muted); }
+      .k-lyrics { grid-area: lyrics; min-height: 60vh; }
+      .k-lyrics__track { font-size: 17px; line-height: 1.7; }
+      .k-lyrics__track :is(h1, h2, h3) { font-size: 15px; text-transform: uppercase; letter-spacing: 0.05em; }
+      .k-lyrics__track :is(img, iframe, video, .youtube-collapsible) { display: none; }
+      .k-lyrics__track a { color: inherit; }
+      .is-karaoke .k-lyrics__track { font-size: 20px; }
+      .k-lyrics__empty { color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main class="k">
+      <header class="k-head">
+        <h1>Karaoke Mode <small style="font-weight:normal;color:var(--muted)">(MVP)</small></h1>
+        <a href="/">← back to the album</a>
+      </header>
+
+      <section class="k-deck box" aria-label="Player">
+        <div>
+          <span class="label">Now playing</span>
+          <div class="k-title" id="kTitle">Pick a track</div>
+        </div>
+
+        <div>
+          <div class="k-bar" id="kBar" role="slider" aria-label="Seek"><div class="k-fill" id="kFill"></div></div>
+          <div class="k-meta"><span id="kTime">0:00 / 0:00</span></div>
+        </div>
+
+        <div class="k-row">
+          <button id="kPrev" aria-label="Previous track">Prev</button>
+          <button id="kPlay">Play</button>
+          <button id="kNext" aria-label="Next track">Next</button>
+        </div>
+
+        <div>
+          <button class="k-toggle" id="kToggle" aria-pressed="false">
+            <span>🎤 Karaoke</span><span data-state>OFF</span>
+          </button>
+          <div class="k-source">Karaoke source: <span id="kSource">—</span></div>
+        </div>
+
+        <p class="k-hint">Space = play/pause · K = karaoke · ←/→ = 5s</p>
+      </section>
+
+      <section class="k-list box" aria-label="Tracks">
+        <span class="label">Tracks</span>
+        <ol id="kList">
+          {tracks.map((t, i) => (
+            <li data-index={i}>
+              <span class="n">{String(t.id).padStart(2, '0')}</span>
+              <span>{t.title}{t.instrumental && <span class="tag">STEM</span>}</span>
+              <span class="d">{t.duration}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section class="k-lyrics box" id="kLyrics" aria-label="Lyrics">
+        <span class="label">Lyrics</span>
+        <p class="k-lyrics__empty">Pick a track. Lyrics show here; turn karaoke on to sing them.</p>
+        {tracks.map((t) => (
+          <div class="k-lyrics__track" data-track-id={t.id} hidden set:html={t.lyricsHtml}></div>
+        ))}
+      </section>
+    </main>
+
+    <script src="/js/karaoke.bundle.js" is:inline></script>
+  </body>
+</html>
