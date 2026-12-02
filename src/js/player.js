@@ -1,5 +1,13 @@
 import MediaModal from './modal.js';
-import { Howl } from 'howler';
+import StemPlayer from './stem-player.js';
+
+const KARAOKE_KEY = 'karaoke-mode';
+const readKaraokePref = () => {
+  try { return localStorage.getItem(KARAOKE_KEY) === 'true'; } catch { return false; }
+};
+const writeKaraokePref = (on) => {
+  try { localStorage.setItem(KARAOKE_KEY, String(on)); } catch { /* private mode */ }
+};
 
 class AlbumPlayer {
   constructor(tracks, albumData) {
@@ -10,11 +18,16 @@ class AlbumPlayer {
     this.sound = null;
     this.volume = 1.0;
     this.wasPlayingBeforeModal = false;
+    this.karaoke = readKaraokePref();
+    // Once someone has used karaoke this visit, load every track as stems so
+    // flipping back and forth is instant. Until then, stream like before.
+    this.useStems = this.karaoke;
     
     this.playButton = document.getElementById('playButton');
     this.prevButton = document.getElementById('prevButton');
     this.nextButton = document.getElementById('nextButton');
     this.downloadButton = document.getElementById('downloadButton');
+    this.karaokeButton = document.getElementById('karaokeButton');
     this.progressBar = document.getElementById('progressBar');
     this.progressFill = document.getElementById('progressFill');
     this.timeDisplay = document.getElementById('timeDisplay');
@@ -34,6 +47,7 @@ class AlbumPlayer {
     this.showDefaultLyrics();
     this.updateButtonStates();
     this.updatePlayButtonAnimation();
+    this.updateKaraokeButton();
   }
   
   loadTrack(index, autoPlay = false) {
@@ -56,33 +70,33 @@ class AlbumPlayer {
       `/webm/${baseUrl}.webm`,
       `/aac/${baseUrl}.aac`
     ];
+    const instFormats = this.instrumentalSources(track);
     
     console.log(`🔄 Loading track ${track.id}: ${track.title}`);
-    console.log(`🔄 Trying formats:`, formats);
     
     // Show loading state
     this.setLoadingState(true);
     
-    this.sound = new Howl({
-      src: formats,
-      html5: true,
-      preload: true, // Full preload instead of just metadata
+    this.sound = new StemPlayer({
+      vocalSrc: formats,
+      instSrc: instFormats,
+      useStems: this.useStems,
+      karaoke: this.karaoke,
       volume: this.volume,
       onend: () => this.nextTrack(),
       onload: () => {
         console.log(`✅ Track ${track.id} loaded successfully`);
         this.setLoadingState(false);
+        this.updateKaraokeButton();
         if (autoPlay) {
           this.play();
         }
       },
-      onloaderror: (id, error) => {
+      onloaderror: (error) => {
         console.error(`❌ Failed to load track ${track.id}:`, error);
         this.setLoadingState(false);
       },
-      onplayerror: (id, error) => {
-        console.error(`❌ Failed to play track ${track.id}:`, error);
-      }
+      onstemchange: () => this.updateKaraokeButton(),
     });
     
     if (track?.color) {
@@ -184,6 +198,50 @@ class AlbumPlayer {
     this.pauseAllVideos();
     this.currentTrack = index;
     this.loadTrack(index, true); // autoPlay = true
+  }
+  
+  // Instrumental (vocals removed) version of a track, if one was exported.
+  // albumData: "instrumental": true uses /instrumental/mp3/<same name>.mp3,
+  // or give a path string (without extension) to point somewhere else.
+  instrumentalSources(track) {
+    if (!track?.instrumental) return null;
+    const base = typeof track.instrumental === 'string'
+      ? track.instrumental
+      : `/instrumental/mp3/${track.url.replace('/mp3/', '')}`;
+    return [`${base}.mp3`];
+  }
+  
+  toggleKaraoke() {
+    this.karaoke = !this.karaoke;
+    this.useStems = this.useStems || this.karaoke;
+    writeKaraokePref(this.karaoke);
+    
+    if (this.sound) {
+      this.sound.setKaraoke(this.karaoke).then(() => this.updateKaraokeButton());
+    }
+    this.updateKaraokeButton();
+  }
+  
+  updateKaraokeButton() {
+    if (!this.karaokeButton) return;
+    const track = this.tracks[this.currentTrack];
+    const available = this.currentTrack < 0
+      ? true
+      : (this.sound ? this.sound.hasInstrumental : !!track?.instrumental);
+    const switching = this.karaoke && this.sound?.upgrading;
+    
+    let label = this.karaoke ? 'KARAOKE: ON' : 'KARAOKE: OFF';
+    if (switching) label = 'KARAOKE: LOADING';
+    else if (this.karaoke && !available) label = 'KARAOKE: N/A';
+    
+    this.karaokeButton.textContent = label;
+    this.karaokeButton.setAttribute('aria-pressed', String(this.karaoke));
+    this.karaokeButton.classList.toggle('active', this.karaoke && available && !switching);
+    this.karaokeButton.classList.toggle('unavailable', this.karaoke && !available);
+    this.karaokeButton.title = available
+      ? 'Swap to the instrumental at the same spot in the song'
+      : 'No karaoke version of this track yet';
+    document.body.classList.toggle('karaoke-mode', this.karaoke);
   }
   
   showDownloadOptions() {
@@ -356,6 +414,7 @@ class AlbumPlayer {
     this.prevButton.addEventListener('click', () => this.prevTrack());
     this.nextButton.addEventListener('click', () => this.nextTrack());
     this.downloadButton.addEventListener('click', () => this.showDownloadOptions());
+    this.karaokeButton?.addEventListener('click', () => this.toggleKaraoke());
     
     this.progressBar.addEventListener('click', (e) => {
       if (!this.sound) return;

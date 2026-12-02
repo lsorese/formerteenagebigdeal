@@ -7,6 +7,8 @@ const albumData = albumDataJson;
 const tracksWithLyrics = await loadTracksWithLyrics(albumData);
 const allTracksWithLyrics = await loadAllTracksWithLyrics(albumData);
 const defaultLyricsHtml = await loadDefaultLyrics();
+// Only show karaoke once at least one instrumental has been exported.
+const hasKaraoke = albumData.tracks.some((track) => track.instrumental);
 ---
 
 <html lang="en">
@@ -102,6 +104,11 @@ const defaultLyricsHtml = await loadDefaultLyrics();
               <div class="player__controls-bottom">
                 <button class="player__control-btn player__control-btn--download" id="downloadButton">FREE <s>PIRATED</s> COPIES</button>
                 </div>
+              {hasKaraoke && (
+                <div class="player__controls-bottom">
+                  <button class="player__control-btn player__control-btn--karaoke" id="karaokeButton" aria-pressed="false" title="Swap to the instrumental at the same spot in the song">KARAOKE: OFF</button>
+                </div>
+              )}
               <div class="player__controls-middle">
                 <div class="player__progress-bar" id="progressBar">
                 <div class="player__progress-fill" id="progressFill"></div>

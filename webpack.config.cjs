@@ -70,6 +70,11 @@ module.exports = {
           noErrorOnMissing: true
         },
         {
+          from: 'src/instrumental',
+          to: 'instrumental',
+          noErrorOnMissing: true
+        },
+        {
           from: 'src/aac',
           to: 'aac',
           noErrorOnMissing: true
